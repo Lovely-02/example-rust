@@ -29,11 +29,8 @@ cargo test
 | 平台 | 架构 | 目标 |
 |------|------|------|
 | Windows | x86_64 | `x86_64-pc-windows-msvc` |
-| Windows | aarch64 | `aarch64-pc-windows-msvc` |
-| macOS | x86_64 | `x86_64-apple-darwin` |
 | macOS | aarch64 | `aarch64-apple-darwin` |
 | Linux | x86_64 | `x86_64-unknown-linux-gnu` |
-| Linux | aarch64 | `aarch64-unknown-linux-gnu` |
 
 ## 发布流程
 
@@ -41,4 +38,4 @@ cargo test
 
 1. 向 `main` 分支推送提交
 2. release-please 自动生成/更新发布 PR
-3. 合并发布 PR 后，CI 自动构建全部平台产物并上传至 GitHub Releases
+3. 合并发布 PR 后，各平台独立构建，将可执行文件、README 和更新日志打成 `.tar.gz` 包，直接上传到对应的 GitHub Release

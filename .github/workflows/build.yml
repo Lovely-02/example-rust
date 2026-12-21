@@ -1,4 +1,4 @@
-name: 🚀 发布并推送发布分支
+name: 🚀 构建并发布到 GitHub Release
 
 on:
   workflow_dispatch:
@@ -30,27 +30,21 @@ jobs:
 
   build:
     needs: [release-please]
-    if: ${{ needs.release-please.outputs.release_created }}
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
     strategy:
+      fail-fast: false
       matrix:
         include:
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
             ext: .exe
-          - runner: windows-latest
-            target: aarch64-pc-windows-msvc
-            ext: .exe
-          - runner: macos-latest
-            target: x86_64-apple-darwin
-            ext: ''
           - runner: macos-latest
             target: aarch64-apple-darwin
             ext: ''
           - runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            ext: ''
-          - runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-gnu
             ext: ''
     runs-on: ${{ matrix.runner }}
     steps:
@@ -79,37 +73,11 @@ jobs:
             ./CHANGELOG.md
           outPath: ${{ env.APP_NAME }}-${{ matrix.target }}.tar.gz
 
-      - name: 上传构建产物
-        uses: actions/upload-artifact@v4
-        with:
-          name: '${{ env.APP_NAME }}-${{ matrix.target }}'
-          path: ${{ env.APP_NAME }}-${{ matrix.target }}.tar.gz
-
-  release:
-    needs:
-      - release-please
-      - build
-    runs-on: ubuntu-latest
-    if: ${{ always() && needs.release-please.outputs.release_created }}
-    steps:
-      - name: 📂 检出仓库代码
-        uses: actions/checkout@v6
-
-      - name: 💾 下载全部构建产物
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: 📤 上传 Release 产物
+      - name: 📤 上传当前平台的压缩包到 GitHub Release
+        if: needs.release-please.outputs.release_created == 'true' && needs.release-please.outputs.tag_name != ''
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload ${{ needs.release-please.outputs.tag_name }} \
-            artifacts/${{ env.APP_NAME }}-x86_64-pc-windows-msvc.tar.gz \
-            artifacts/${{ env.APP_NAME }}-aarch64-pc-windows-msvc.tar.gz \
-            artifacts/${{ env.APP_NAME }}-x86_64-apple-darwin.tar.gz \
-            artifacts/${{ env.APP_NAME }}-aarch64-apple-darwin.tar.gz \
-            artifacts/${{ env.APP_NAME }}-x86_64-unknown-linux-gnu.tar.gz \
-            artifacts/${{ env.APP_NAME }}-aarch64-unknown-linux-gnu.tar.gz \
-            --clobber
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag_name }}
+          ASSET: ${{ env.APP_NAME }}-${{ matrix.target }}.tar.gz
+        run: gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "$ASSET"
